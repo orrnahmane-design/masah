@@ -16,7 +16,11 @@
 const supabaseClient=window.supabase.createClient("https://dhchjdofbnzcafqzietl.supabase.co","sb_publishable_qqV3Lbt3DT3Tn5lBTdzS4Q_qo33XDZg");
 const accountDomain="@accounts.masah.invalid";
 let roster=[];
-function enterApp(){document.getElementById('intro').classList.add('open');setTimeout(()=>{document.getElementById('intro').classList.add('gone');document.getElementById('login').classList.add('show')},650)}
+async function enterApp(){
+ const intro=document.getElementById('intro');intro.classList.add('open');
+ const {data}=await supabaseClient.auth.getSession();
+ setTimeout(()=>{intro.classList.add('gone');if(!data.session)showLogin();},650);
+}
 function showLogin(){document.getElementById('login').classList.add('show')}
 async function loadRoster(){
  const {data,error}=await supabaseClient.from('cast_members').select('id,username,display_name,character_name,script_text').order('display_name');
@@ -94,7 +98,7 @@ document.getElementById('loginForm').addEventListener('submit',async event=>{
  finally{button.disabled=false;button.textContent='כניסה';}
 });
 supabaseClient.auth.getSession().then(async({data})=>{
- if(data.session){try{await openProfile(data.session.user);}catch{showLogin();}}
+ if(data.session){try{await openProfile(data.session.user);document.getElementById('intro').classList.add('gone');}catch{document.getElementById('intro').classList.add('gone');showLogin();}}
 }).catch(()=>{});
 setTimeout(()=>{if(!sessionStorage.getItem('introSeen')){document.getElementById('intro').classList.add('open');setTimeout(()=>{document.getElementById('intro').classList.add('gone');sessionStorage.setItem('introSeen','1')},850)}},2600)
 </script>
