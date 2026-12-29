@@ -16,24 +16,39 @@ function rhRenderSteps(){
   up.disabled=index===0;down.disabled=index===rhDraft.steps.length-1;
   actions.append(up,down,rhButton('הסרה',()=>{rhDraft.steps.splice(index,1);rhDirty=true;rhRenderSteps();}));
   head.append(actions);card.append(head);
-  const label=rhNode('label','מי מדבר');const select=rhNode('select');select.id='rhActor'+index;label.htmlFor=select.id;
-  rhPeople.forEach(p=>{const o=rhNode('option',p.display_name+(p.character_name?' · '+p.character_name:''));o.value=p.id;select.append(o);});
-  select.value=step.actor_id;select.onchange=()=>{step.actor_id=select.value;rhDirty=true;};
-  const tl=rhNode('label','הטקסט בתור הזה'),area=rhNode('textarea');area.id='rhText'+index;tl.htmlFor=area.id;area.maxLength=20000;area.value=step.text||'';area.oninput=()=>{step.text=area.value;rhDirty=true;};
-  const copy=rhButton('העתקת הטקסט הקיים של השחקן',()=>{
-   const p=rhPeople.find(x=>x.id===step.actor_id);
-   if(!p?.script_text){rhMsg('לשחקן הזה עדיין אין טקסט שמור.');return;}
-   if(step.text&&!confirm('להחליף את הטקסט בתור הזה?'))return;
-   step.text=p.script_text.slice(0,20000);area.value=step.text;rhDirty=true;
-  });
-  const ca=rhNode('div',undefined,'rh-actions');ca.append(copy);
-  card.append(label,select,tl,area,ca);root.append(card);
+  const modeLabel=rhNode('label','סוג התור'),mode=rhNode('select');
+  for(const [v,t] of [['single','שחקן אחד'],['group','כמה שחקנים יחד']]){const o=rhNode('option',t);o.value=v;mode.append(o);}
+  mode.value=step.actor_ids?'group':'single';
+  mode.onchange=()=>{
+   if(mode.value==='group'){step.actor_ids=step.actor_ids||[step.actor_id].filter(Boolean);for(const p of rhPeople){if(step.actor_ids.length>=2)break;if(!step.actor_ids.includes(p.id))step.actor_ids.push(p.id);}delete step.actor_id;}
+   else{step.actor_id=step.actor_ids?.[0]||rhPeople[0]?.id;delete step.actor_ids;}
+   rhDirty=true;rhRenderSteps();
+  };
+  card.append(modeLabel,mode);
+  if(step.actor_ids){
+   const group=rhNode('div',undefined,'rh-actions');
+   rhPeople.forEach(p=>{const label=rhNode('label',undefined,'rh-check'),box=rhNode('input');box.type='checkbox';box.checked=step.actor_ids.includes(p.id);box.onchange=()=>{step.actor_ids=box.checked?[...step.actor_ids,p.id]:step.actor_ids.filter(id=>id!==p.id);rhDirty=true;};label.append(box,document.createTextNode(p.display_name));group.append(label);});
+   card.append(group);
+  }else{
+   const label=rhNode('label','מי מדבר'),select=rhNode('select');
+   rhPeople.forEach(p=>{const o=rhNode('option',p.display_name+(p.character_name?' · '+p.character_name:''));o.value=p.id;select.append(o);});
+   select.value=step.actor_id;select.onchange=()=>{step.actor_id=select.value;rhDirty=true;};card.append(label,select);
+  }
+  const tl=rhNode('label','הטקסט בתור הזה'),area=rhNode('textarea');tl.htmlFor=area.id='rhText'+index;area.maxLength=20000;area.value=step.text||'';area.oninput=()=>{step.text=area.value;rhDirty=true;};
+  card.append(tl,area);
+  if(!step.actor_ids){
+   const copy=rhButton('העתקת הטקסט הקיים של השחקן',()=>{
+    const p=rhPeople.find(x=>x.id===step.actor_id);if(!p?.script_text){rhMsg('לשחקן הזה עדיין אין טקסט שמור.');return;}
+    if(step.text&&!confirm('להחליף את הטקסט בתור הזה?'))return;step.text=p.script_text.slice(0,20000);area.value=step.text;rhDirty=true;
+   });const ca=rhNode('div',undefined,'rh-actions');ca.append(copy);card.append(ca);
+  }
+  root.append(card);
  });
 }
 function rhMove(index,delta){const other=index+delta;if(other<0||other>=rhDraft.steps.length)return;[rhDraft.steps[index],rhDraft.steps[other]]=[rhDraft.steps[other],rhDraft.steps[index]];rhDirty=true;rhRenderSteps();}
 function rhChoosePlan(id){
  const plan=rhPlans.find(p=>p.id===id);
- rhDraft=plan?{id:plan.id,title:plan.title,steps:plan.steps.map(s=>({actor_id:s.actor_id,text:s.text}))}:{id:'',title:'',steps:[]};
+ rhDraft=plan?{id:plan.id,title:plan.title,steps:plan.steps.map(s=>s.actor_ids?{actor_ids:[...s.actor_ids],text:s.text}:{actor_id:s.actor_id,text:s.text})}:{id:'',title:'',steps:[]};
  rhById('rhTitle').value=rhDraft.title;rhDirty=false;rhRenderSteps();
 }
 function rhRenderPlans(){
@@ -49,8 +64,8 @@ async function rhLoadPlans(){
 }
 async function rhSavePlan(){
  const title=rhById('rhTitle').value.trim();
- if(!title||!rhDraft.steps.length||rhDraft.steps.length>500||rhDraft.steps.some(s=>!rhPeople.some(p=>p.id===s.actor_id)||!s.text?.trim()))throw new Error('יש להזין שם לחזרה וטקסט ושחקן בכל תור.');
- const payload={title,steps:rhDraft.steps.map(s=>({actor_id:s.actor_id,text:s.text.trim()})),updated_at:new Date().toISOString()};
+ if(!title||!rhDraft.steps.length||rhDraft.steps.length>500||rhDraft.steps.some(s=>{const ids=s.actor_ids||[s.actor_id];return !ids.length||new Set(ids).size!==ids.length||ids.some(id=>!rhPeople.some(p=>p.id===id))||!s.text?.trim();}))throw new Error('יש להזין שם לחזרה וטקסט ושחקן בכל תור.');
+ const payload={title,steps:rhDraft.steps.map(s=>s.actor_ids?{actor_ids:s.actor_ids,text:s.text.trim()}:{actor_id:s.actor_id,text:s.text.trim()}),updated_at:new Date().toISOString()};
  const query=rhDraft.id?supabaseClient.from('rehearsal_plans').update(payload).eq('id',rhDraft.id):supabaseClient.from('rehearsal_plans').insert(payload);
  const {data,error}=await query.select('id,title,steps,updated_at').single();
  if(error||!data)throw new Error('שמירת החזרה נכשלה. נסו שוב.');
@@ -76,32 +91,34 @@ function rhBeep(){
  }catch{}
 }
 function rhNotifyTurn(s){
- if(!s||s.status!=='active'||s.id!==rhJoinedId||s.current_actor_user_id!==rhUser?.id||document.visibilityState!=='visible')return;
+ if(!s||s.status!=='active'||s.id!==rhJoinedId||!(s.current_actor_user_ids||[s.current_actor_user_id]).includes(rhUser?.id)||(s.completed_actor_user_ids||[]).includes(rhUser?.id)||document.visibilityState!=='visible')return;
  const key=s.id+':'+s.current_index;
  if(key===rhLastAlert)return;
  rhLastAlert=key;rhVibrate();rhBeep();
 }
 function rhRenderLive(){
- const s=rhLatest,active=s?.status==='active',joined=!!s&&s.id===rhJoinedId,mine=joined&&active&&s.current_actor_user_id===rhUser?.id;
+ const s=rhLatest,active=s?.status==='active',joined=!!s&&s.id===rhJoinedId;
+ const ids=s?.current_actor_user_ids||[s?.current_actor_user_id],done=s?.completed_actor_user_ids||[];
+ const mine=joined&&active&&ids.includes(rhUser?.id)&&!done.includes(rhUser?.id);
+ const myDone=joined&&active&&done.includes(rhUser?.id);
  rhById('rhBadge').textContent=active?'חזרה פעילה · '+s.title:joined?'החזרה הסתיימה':'אין חזרה פעילה';
- rhVisible('rhAvailable',!!active&&!joined);rhVisible('rhLive',joined);
- if(!joined)return;
+ rhVisible('rhAvailable',!!active&&!joined);rhVisible('rhLive',joined);if(!joined)return;
  rhById('rhLive').classList.toggle('mine',!!mine);
- rhById('rhTurnLabel').textContent=active?(mine?'התור שלך · '+(s.current_index+1)+' מתוך '+s.total_steps:'תור '+(s.current_index+1)+' מתוך '+s.total_steps+' · '+s.current_actor_name):(s.status==='completed'?'החזרה הושלמה':'החזרה הסתיימה');
- rhById('rhLiveText').textContent=active?(mine||rhManager?s.current_text:'ממתינים לסיום הקטע של '+s.current_actor_name+'.'):'תודה על החזרה.';
- rhVisible('rhDone',!!mine);rhVisible('rhSkip',!!(active&&rhManager&&!mine));rhVisible('rhEnd',!!(active&&rhManager));
- rhVisible('rhSound',!!active);
+ const progress=ids.length>1?' · סיימו '+done.length+' מתוך '+ids.length:'';
+ rhById('rhTurnLabel').textContent=active?(mine?'התור שלך · '+(s.current_index+1)+' מתוך '+s.total_steps+progress:myDone?'סיימת את התור שלך'+progress:'תור '+(s.current_index+1)+' מתוך '+s.total_steps+' · '+s.current_actor_name+progress):(s.status==='completed'?'החזרה הושלמה':'החזרה הסתיימה');
+ rhById('rhLiveText').textContent=active?(mine||rhManager?s.current_text:myDone?'ממתינים לשאר המשתתפים בתור המשותף.':'ממתינים לסיום הקטע של '+s.current_actor_name+'.'):'תודה על החזרה.';
+ rhVisible('rhDone',!!mine);rhVisible('rhSkip',!!(active&&rhManager&&!mine));rhVisible('rhEnd',!!(active&&rhManager));rhVisible('rhSound',!!active);
  rhById('rhVibrationHint').textContent=typeof navigator.vibrate==='function'?'הטלפון ירטוט כשהתור שלך מגיע, כשהדף פתוח.':'הדפדפן הזה אינו תומך ברטט. אפשר להפעיל צליל לתור שלך.';
  rhNotifyTurn(s);
 }
 async function rhRefresh(){
  if(!rhUser||rhRefreshing)return;rhRefreshing=true;
  try{
-  let query=supabaseClient.from('rehearsal_sessions').select('id,title,status,current_index,total_steps,current_actor_user_id,current_actor_name,current_text').eq('status','active').maybeSingle();
+  let query=supabaseClient.from('rehearsal_sessions').select('id,title,status,current_index,total_steps,current_actor_user_id,current_actor_user_ids,completed_actor_user_ids,current_actor_name,current_text').eq('status','active').maybeSingle();
   let {data,error}=await query;
   if(error)throw error;
   if(rhJoinedId&&(!data||data.id!==rhJoinedId)){
-   const old=await supabaseClient.from('rehearsal_sessions').select('id,title,status,current_index,total_steps,current_actor_user_id,current_actor_name,current_text').eq('id',rhJoinedId).maybeSingle();
+   const old=await supabaseClient.from('rehearsal_sessions').select('id,title,status,current_index,total_steps,current_actor_user_id,current_actor_user_ids,completed_actor_user_ids,current_actor_name,current_text').eq('id',rhJoinedId).maybeSingle();
    if(old.error)throw old.error;data=old.data;
    if(!data)rhJoinedId=null;
   }
