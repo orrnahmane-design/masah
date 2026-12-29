@@ -49,7 +49,7 @@ function rhMove(index,delta){const other=index+delta;if(other<0||other>=rhDraft.
 function rhChoosePlan(id){
  const plan=rhPlans.find(p=>p.id===id);
  rhDraft=plan?{id:plan.id,title:plan.title,steps:plan.steps.map(s=>s.actor_ids?{actor_ids:[...s.actor_ids],text:s.text}:{actor_id:s.actor_id,text:s.text})}:{id:'',title:'',steps:[]};
- rhById('rhTitle').value=rhDraft.title;rhDirty=false;rhRenderSteps();
+ rhById('rhTitle').value=rhDraft.title;rhById('rhPlan').value=rhDraft.id;rhDirty=false;rhRenderSteps();
 }
 function rhRenderPlans(){
  const select=rhById('rhPlan');select.replaceChildren();
@@ -164,7 +164,7 @@ async function rhInit(user,manager){
  if(manager){
   try{
    const {data,error}=await supabaseClient.from('cast_members').select('id,display_name,character_name,script_text').eq('invite_status','active').order('display_name');
-   if(error)throw Error();rhPeople=data||[];await rhLoadPlans();rhChoosePlan('');
+   if(error)throw Error();rhPeople=data||[];await rhLoadPlans();rhChoosePlan(rhPlans[0]?.id||'');
   }catch{rhMsg('לא ניתן לטעון את כלי הכנת החזרה כרגע.');}
  }
  await rhRefresh();
