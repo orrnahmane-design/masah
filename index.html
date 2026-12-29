@@ -16,10 +16,22 @@
 <div class="rh-head"><div><div class="eyebrow" style="color:var(--gold)">על הבמה</div><h2>חזרה בזמן אמת</h2></div><span id="rhBadge" class="rh-tag">אין חזרה פעילה</span></div>
 <p class="muted">כשהחזרה מתחילה, נכנסים אליה ורואים מי מדבר עכשיו. בסיום הקטע לוחצים על „סיימתי” והתור עובר הלאה.</p>
 <div id="rhAvailable" class="rh-actions rh-hidden"><button id="rhJoin" class="primary" type="button">כניסה לחזרה</button></div>
-<div id="rhLive" class="rh-live rh-hidden" aria-live="polite">
-<div id="rhTurnLabel" class="rh-alert"></div><div id="rhLiveText" class="rh-live-text"></div>
-<div class="rh-actions"><button id="rhDone" class="primary rh-hidden" type="button">סיימתי</button><button id="rhSkip" class="secondary rh-hidden" type="button">העברה לתור הבא</button><button id="rhEnd" class="secondary rh-hidden" type="button">סיום החזרה</button><button id="rhLeave" class="secondary" type="button">יציאה מתצוגת החזרה</button></div>
-<div id="rhVibrationHint" class="rh-message"></div><div class="rh-actions"><button id="rhSound" class="secondary" type="button">הפעלת צליל לתור שלי</button></div>
+<div id="rhLive" class="rh-live rh-hidden" role="dialog" aria-modal="true" aria-label="חזרה בזמן אמת" tabindex="-1">
+<div class="rh-focus-header"><div><div class="rh-focus-eyebrow">מסך · חזרה בזמן אמת</div><h2 id="rhFocusTitle">שוט אחרון</h2></div><button id="rhLeave" class="rh-focus-close" type="button" aria-label="יציאה מתצוגת החזרה">יציאה</button></div>
+<div class="rh-focus-content">
+<div id="rhTurnLabel" class="rh-focus-status" role="status" aria-live="polite"></div>
+<div id="rhCardStage" class="rh-card-stage">
+<div id="rhTurnCard" class="rh-turn-card">
+<div class="rh-card-corner" aria-hidden="true">♦</div>
+<div class="rh-card-meta"><span id="rhCardIndex"></span><span id="rhCardAct"></span></div>
+<div id="rhLiveText" class="rh-live-text"></div>
+<button id="rhDone" class="rh-card-done rh-hidden" type="button">סיימתי <span aria-hidden="true">←</span></button>
+<div class="rh-card-corner rh-card-corner-end" aria-hidden="true">♦</div>
+</div>
+<div id="rhWaitDeck" class="rh-wait-deck rh-hidden"><div class="rh-deck-back" aria-hidden="true"><span>♦</span></div><div id="rhWaitText" class="rh-wait-text"></div></div>
+</div>
+</div>
+<div class="rh-focus-footer"><div class="rh-actions"><button id="rhSkip" class="rh-focus-button rh-hidden" type="button">העברה לתור הבא</button><button id="rhEnd" class="rh-focus-button rh-hidden" type="button">סיום החזרה</button><button id="rhSound" class="rh-focus-button" type="button">הפעלת צליל לתור שלי</button></div><div id="rhVibrationHint" class="rh-focus-hint"></div><div id="rhFocusMessage" class="rh-focus-hint" role="status"></div></div>
 </div>
 <div id="rhEditor" class="rh-editor rh-hidden"><h3>הכנת סדר החזרה</h3><p class="muted">מוסיפים קטע לכל תור ובוחרים מי אומר אותו. אפשר להעתיק טקסט קיים ולערוך אותו.</p>
 <div class="rh-fields"><div><label for="rhPlan">חזרה שמורה</label><select id="rhPlan"><option value="">חזרה חדשה</option></select></div><div><label for="rhTitle">שם החזרה</label><input id="rhTitle" maxlength="120" placeholder="למשל חזרת סצנה ראשונה"></div></div>
