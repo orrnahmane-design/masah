@@ -83,7 +83,7 @@ function rhNotifyTurn(s){
 }
 function rhRenderLive(){
  const s=rhLatest,active=s?.status==='active',joined=!!s&&s.id===rhJoinedId,mine=joined&&active&&s.current_actor_user_id===rhUser?.id;
- rhById('rhBadge').textContent=active?'חזרה פעילה':joined?'החזרה הסתיימה':'אין חזרה פעילה';
+ rhById('rhBadge').textContent=active?'חזרה פעילה · '+s.title:joined?'החזרה הסתיימה':'אין חזרה פעילה';
  rhVisible('rhAvailable',!!active&&!joined);rhVisible('rhLive',joined);
  if(!joined)return;
  rhById('rhLive').classList.toggle('mine',!!mine);
