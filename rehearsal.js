@@ -3,7 +3,7 @@ let rhUser=null,rhManager=false,rhPeople=[],rhPlans=[],rhDraft={id:'',title:'',s
 let rhJoinedId=null,rhLatest=null,rhLastAlert='',rhChannel=null,rhTimer=null,rhRefreshing=false,rhBusy=false,rhSoundOn=false,rhAudio=null,rhDirty=false;
 const rhById=id=>document.getElementById(id);
 function rhVisible(id,visible){rhById(id).classList.toggle('rh-hidden',!visible);}
-function rhMsg(text){rhById('rhMessage').textContent=text||'';}
+function rhMsg(text){rhById('rhMessage').textContent=text||'';rhById('rhFocusMessage').textContent=text||'';}
 function rhNode(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
 function rhButton(text,fn){const b=rhNode('button',text,'secondary');b.type='button';b.addEventListener('click',fn);return b;}
 function rhRenderSteps(){
@@ -96,23 +96,46 @@ function rhNotifyTurn(s){
  if(key===rhLastAlert)return;
  rhLastAlert=key;rhVibrate();rhBeep();
 }
+let rhCardViewKey='',rhFocusOpen=false,rhRefreshAgain=false;
+function rhAnimateCard(target,key){
+ if(key===rhCardViewKey)return;
+ rhCardViewKey=key;
+ for(const id of ['rhTurnCard','rhWaitDeck'])rhById(id).classList.remove('rh-arrive','rh-depart');
+ if(!target)return;
+ const el=rhById(target);void el.offsetWidth;el.classList.add('rh-arrive');
+}
 function rhRenderLive(){
  const s=rhLatest,active=s?.status==='active',joined=!!s&&s.id===rhJoinedId;
  const ids=s?.current_actor_user_ids||[s?.current_actor_user_id],done=s?.completed_actor_user_ids||[];
  const mine=joined&&active&&ids.includes(rhUser?.id)&&!done.includes(rhUser?.id);
  const myDone=joined&&active&&done.includes(rhUser?.id);
  rhById('rhBadge').textContent=active?'חזרה פעילה · '+s.title:joined?'החזרה הסתיימה':'אין חזרה פעילה';
- rhVisible('rhAvailable',!!active&&!joined);rhVisible('rhLive',joined);if(!joined)return;
- rhById('rhLive').classList.toggle('mine',!!mine);
+ rhVisible('rhAvailable',!!active&&!joined);rhVisible('rhLive',joined);
+ document.body.classList.toggle('rh-focus-open',joined);
+ if(!joined){
+  if(rhFocusOpen){rhFocusOpen=false;rhAnimateCard(null,'');if(active)rhById('rhJoin').focus();}
+  return;
+ }
+ if(!rhFocusOpen){rhFocusOpen=true;requestAnimationFrame(()=>rhById('rhLive').focus());}
+ rhById('rhFocusTitle').textContent=s.title||'שוט אחרון';
  const progress=ids.length>1?' · סיימו '+done.length+' מתוך '+ids.length:'';
- rhById('rhTurnLabel').textContent=active?(mine?'התור שלך · '+(s.current_index+1)+' מתוך '+s.total_steps+progress:myDone?'סיימת את התור שלך'+progress:'תור '+(s.current_index+1)+' מתוך '+s.total_steps+' · '+s.current_actor_name+progress):(s.status==='completed'?'החזרה הושלמה':'החזרה הסתיימה');
- rhById('rhLiveText').textContent=active?(mine||rhManager?s.current_text:myDone?'ממתינים לשאר המשתתפים בתור המשותף.':'ממתינים לסיום הקטע של '+s.current_actor_name+'.'):'תודה על החזרה.';
+ const status=active?(mine?'התור שלך'+progress:myDone?'סיימת את התור שלך'+progress:'התור של '+s.current_actor_name+progress):(s.status==='completed'?'החזרה הושלמה':'החזרה הסתיימה');
+ rhById('rhTurnLabel').textContent=status;
+ const showCard=!active||mine||rhManager;
+ rhVisible('rhTurnCard',showCard);rhVisible('rhWaitDeck',!showCard);
+ rhById('rhCardIndex').textContent=active?'קלף '+(s.current_index+1)+' מתוך '+s.total_steps:'סוף החזרה';
+ const raw=active?(s.current_text||''):'תודה על החזרה.';
+ const lines=raw.split('\n'),act=lines[0]&&/^מערכה \d/.test(lines[0])?lines.shift():'';
+ rhById('rhCardAct').textContent=act;
+ rhById('rhLiveText').textContent=lines.join('\n');
+ rhById('rhWaitText').textContent=myDone?'הקלף עובר אחרי שכולם מסיימים.':'הקלף בדרך אליך כשהתור יגיע.';
  rhVisible('rhDone',!!mine);rhVisible('rhSkip',!!(active&&rhManager&&!mine));rhVisible('rhEnd',!!(active&&rhManager));rhVisible('rhSound',!!active);
  rhById('rhVibrationHint').textContent=typeof navigator.vibrate==='function'?'הטלפון ירטוט כשהתור שלך מגיע, כשהדף פתוח.':'הדפדפן הזה אינו תומך ברטט. אפשר להפעיל צליל לתור שלך.';
+ rhAnimateCard(showCard?'rhTurnCard':'rhWaitDeck',s.id+':'+s.current_index+':'+s.status+':'+(showCard?'card':'deck'));
  rhNotifyTurn(s);
 }
 async function rhRefresh(){
- if(!rhUser||rhRefreshing)return;rhRefreshing=true;
+ if(!rhUser)return;if(rhRefreshing){rhRefreshAgain=true;return;}rhRefreshing=true;
  try{
   let query=supabaseClient.from('rehearsal_sessions').select('id,title,status,current_index,total_steps,current_actor_user_id,current_actor_user_ids,completed_actor_user_ids,current_actor_name,current_text').eq('status','active').maybeSingle();
   let {data,error}=await query;
@@ -124,17 +147,32 @@ async function rhRefresh(){
   }
   rhLatest=data;rhRenderLive();
  }catch{rhMsg('לא ניתן לעדכן את מצב החזרה כרגע. ננסה שוב כשיהיה חיבור.');}
- finally{rhRefreshing=false;}
+ finally{rhRefreshing=false;if(rhRefreshAgain){rhRefreshAgain=false;void rhRefresh();}}
 }
 async function rhAdvance(skip){
  const s=rhLatest;if(!s||s.status!=='active'||s.id!==rhJoinedId)return;
  await rhAction(async()=>{
-  const {error}=await supabaseClient.rpc('advance_masah_rehearsal',{p_session_id:s.id,p_expected_index:s.current_index,p_skip:skip});
-  if(error)throw new Error('התור לא עודכן. רעננו את מצב החזרה ונסו שוב.');
-  rhMsg('');await rhRefresh();
+  const card=rhById('rhTurnCard');
+  const animate=!card.classList.contains('rh-hidden')&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  try{
+   if(animate){card.classList.remove('rh-arrive');card.classList.add('rh-depart');await new Promise(resolve=>setTimeout(resolve,230));}
+   const {error}=await supabaseClient.rpc('advance_masah_rehearsal',{p_session_id:s.id,p_expected_index:s.current_index,p_skip:skip});
+   if(error)throw new Error('התור לא עודכן. נסו שוב.');
+   rhMsg('');await rhRefresh();
+  }finally{card.classList.remove('rh-depart');}
  });
 }
 function rhBind(){
+ document.addEventListener('keydown',event=>{
+  if(!rhFocusOpen)return;
+  if(event.key==='Escape'){event.preventDefault();rhById('rhLeave').click();return;}
+  if(event.key!=='Tab')return;
+  const items=[...rhById('rhLive').querySelectorAll('button:not(:disabled),[href],input,select,textarea,[tabindex="0"]')].filter(el=>el.getClientRects().length);
+  if(!items.length){event.preventDefault();return;}
+  const first=items[0],last=items[items.length-1];
+  if(event.shiftKey&&(document.activeElement===first||document.activeElement===rhById('rhLive'))){event.preventDefault();last.focus();}
+  else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+ });
  rhById('rhJoin').onclick=()=>{if(!rhLatest||rhLatest.status!=='active')return;rhJoinedId=rhLatest.id;rhLastAlert='';rhRenderLive();};
  rhById('rhLeave').onclick=()=>{rhJoinedId=null;rhLastAlert='';rhRenderLive();rhRefresh();};
  rhById('rhDone').onclick=()=>rhAdvance(false);rhById('rhSkip').onclick=()=>rhAdvance(true);
